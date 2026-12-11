@@ -3,7 +3,7 @@ import { Loader2, LogOut, RefreshCw, Users, Eye, ShoppingBag, Euro, TrendingUp, 
 import { fetchStats, markOwnDevice, dashResetStats } from "./analytics";
 import { PromoAdmin } from "./promoadmin";
 import { OrdersAdmin } from "./orders";
-import { AnnouncementAdmin, ServicesAdmin, HoursAdmin, PricesAdmin } from "./settingsadmin";
+import { AnnouncementAdmin, ServicesAdmin, HoursAdmin, PricesAdmin, ClosedDatesAdmin } from "./settingsadmin";
 import { getSetting } from "./data";
 
 /* ============================================================
@@ -149,7 +149,7 @@ export function Dashboard({ initialKey, onClose }) {
     {tab === "orders" && <OrdersAdmin dashKey={key} />}
     {tab === "promos" && <PromoAdmin dashKey={key} />}
     {tab === "prices" && <PricesAdmin dashKey={key} />}
-    {tab === "site" && <div className="space-y-4"><AnnouncementAdmin dashKey={key} /><ServicesAdmin dashKey={key} /><HoursAdmin dashKey={key} /></div>}
+    {tab === "site" && <div className="space-y-4"><ClosedDatesAdmin dashKey={key} /><AnnouncementAdmin dashKey={key} /><ServicesAdmin dashKey={key} /><HoursAdmin dashKey={key} /></div>}
     {tab === "stats" && <>
     <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
       <div className="inline-flex bg-white border border-slate-200 rounded-xl p-1" role="group" aria-label="Période">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Megaphone, Eye, Clock, Euro, Loader2, Check } from "lucide-react";
+import { Megaphone, Eye, Clock, Euro, Loader2, Check, CalendarX, X } from "lucide-react";
 import { getSetting } from "./data";
 import { dashSettingSet } from "./analytics";
 import { DAYS, DEFAULT_HOURS, DEFAULT_SERVICES, DEFAULT_EXTRA, loadSiteConfig } from "./siteconfig";
@@ -94,6 +94,39 @@ export function ServicesAdmin({ dashKey }) {
 }
 
 /* ---------- Horaires ---------- */
+/* ---------- Fermetures exceptionnelles (un jour précis, pas chaque semaine) ---------- */
+const todayISO = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Brussels" });
+const frDate = (iso) => new Date(iso + "T12:00:00").toLocaleDateString("fr-BE", { weekday: "long", day: "numeric", month: "long" });
+export function ClosedDatesAdmin({ dashKey }) {
+  const [list, setList] = useState(null);
+  const [pick, setPick] = useState("");
+  const { save, Btn } = useSaver(dashKey, "closed_dates");
+  useEffect(() => { getSetting("closed_dates", []).then((v) => setList((Array.isArray(v) ? v : []).filter((d) => d >= todayISO()).sort())); }, []);
+  if (!list) return <Card icon={CalendarX} title="Fermé exceptionnellement"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></Card>;
+  const today = todayISO();
+  const apply = (next) => { const v = [...new Set(next)].filter((d) => d >= today).sort(); setList(v); save(v); };
+  const closedToday = list.includes(today);
+  return (
+    <Card icon={CalendarX} title="Fermé exceptionnellement" sub="Pour un jour précis seulement. Le site affiche « Gesloten » ce jour-là, puis tout redevient normal.">
+      <button type="button" onClick={() => apply(closedToday ? list.filter((d) => d !== today) : [...list, today])}
+        className={"w-full sm:w-auto rounded-xl font-semibold px-5 py-3 " + (closedToday ? "bg-white border border-slate-300 text-slate-800" : "bg-red-600 text-white hover:bg-red-700")}>
+        {closedToday ? "Rouvrir aujourd'hui" : "Fermé aujourd'hui"}
+      </button>
+      <div className="flex flex-wrap items-end gap-2 mt-4">
+        <label className="block"><span className="text-xs text-slate-600">Autre jour</span>
+          <input type="date" min={today} value={pick} onChange={(e) => setPick(e.target.value)} className={field + " max-w-[180px]"} /></label>
+        <button type="button" disabled={!pick} onClick={() => { apply([...list, pick]); setPick(""); }} className="rounded-xl border border-slate-300 bg-white font-semibold px-4 py-2 disabled:opacity-50">Ajouter</button>
+      </div>
+      {list.length > 0 && <ul className="mt-4 space-y-1.5">{list.map((d) => (
+        <li key={d} className="flex items-center justify-between bg-red-50 text-red-800 rounded-lg px-3 py-2 text-sm">
+          <span className="capitalize">{d === today ? "Aujourd'hui, " : ""}{frDate(d)}</span>
+          <button type="button" aria-label={`Retirer ${frDate(d)}`} onClick={() => apply(list.filter((x) => x !== d))} className="p-1 hover:bg-red-100 rounded"><X className="w-4 h-4" /></button>
+        </li>))}</ul>}
+      <div className="[&_button]:hidden"><Btn onClick={() => {}} /></div>
+    </Card>
+  );
+}
+
 export function HoursAdmin({ dashKey }) {
   const [h, setH] = useState(null);
   const { save, Btn } = useSaver(dashKey, "hours");
@@ -101,7 +134,7 @@ export function HoursAdmin({ dashKey }) {
   if (!h) return <Card icon={Clock} title="Horaires d'ouverture"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></Card>;
   const upd = (i, patch) => setH(h.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   return (
-    <Card icon={Clock} title="Horaires d'ouverture" sub="Affichés sur le site, avec « ouvert / fermé » en direct.">
+    <Card icon={Clock} title="Horaires de chaque semaine" sub="« Fermé » ici = fermé TOUTES les semaines ce jour-là. Pour un seul jour, utilise « Fermé exceptionnellement » au-dessus.">
       <div className="space-y-2">
         {DAYS.map((day, i) => {
           const d = h[i] || {}; const closed = d.open == null;
