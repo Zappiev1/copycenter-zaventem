@@ -15,6 +15,16 @@ export const launchDiscount = (subtotal, promo) => {
   return Math.round(Math.min(d, subtotal) * 100) / 100;
 };
 
+/* Studentenactie examens : -15 % sur impressions + reliure, sans frais de préparation.
+   La carte étudiant est vérifiée au retrait (paiement au magasin). Pour arrêter : date passée. */
+export const STUDENT_PROMO = { code: "SUCCESEXAMEN", pct: 15, until: new Date("2027-01-31T23:59:59+01:00") };
+export const isStudentCode = (c) => Date.now() <= STUDENT_PROMO.until.getTime() && String(c || "").trim().toUpperCase() === STUDENT_PROMO.code;
+export const STUDENT_T = {
+  nl: { note: "Studentenkorting: toon je studentenkaart bij het afhalen. Zonder kaart betaal je de normale prijs.", only: "Code SUCCESEXAMEN geldt enkel voor printen en inbinden (kies « Printen »).", fee: "gratis" },
+  fr: { note: "Réduction étudiant : montrez votre carte étudiant au retrait. Sans carte, c'est le prix normal.", only: "Le code SUCCESEXAMEN est valable uniquement pour les impressions et la reliure.", fee: "offert" },
+  en: { note: "Student discount: show your student card when you pick up. Without a card you pay the normal price.", only: "Code SUCCESEXAMEN is only valid for printing and binding.", fee: "free" },
+};
+
 export async function findPromo(raw) {
   const c = String(raw || "").trim().toUpperCase();
   if (!c) return null;
@@ -35,7 +45,7 @@ export function LaunchPromoField({ lang, on, setOn }) {
   const PT = PROMO_T[lang] || PROMO_T.nl;
   const [val, setVal] = useState("");
   const [err, setErr] = useState("");
-  const apply = async () => { const p = await findPromo(val); setOn(p); setErr(p ? "" : PT.bad); };
+  const apply = async () => { if (isStudentCode(val)) { setOn(null); setErr((STUDENT_T[lang] || STUDENT_T.nl).only); return; } const p = await findPromo(val); setOn(p); setErr(p ? "" : PT.bad); };
   return (
     <div className="mt-3">
       <label className="text-sm font-semibold text-slate-700" htmlFor={"promo-" + lang}>{PT.label}</label>

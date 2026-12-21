@@ -19,7 +19,7 @@ import { CvOrder } from "./cv";
 import { Dashboard } from "./dashboard";
 import { DEFAULT_HOURS, useSiteConfig } from "./siteconfig";
 import { trackVisit, trackEvent, fetchStats } from "./analytics";
-import { LAUNCH_PROMO, isLaunchCode } from "./launchpromo";
+import { LAUNCH_PROMO, isLaunchCode, STUDENT_PROMO, isStudentCode, STUDENT_T } from "./launchpromo";
 
 /* ============================================================
    DESIGN TOKENS — light SaaS surface, blue = trust, green = done,
@@ -968,10 +968,15 @@ function CopyCenterOrderAppInner() {
     const cvPrice = cvPack ? pricing.cv[cvPack] : 0;
     const subtotal = +((printPrice + finishPrice + cartonPrice) * quantity + cvPrice).toFixed(2);
     let discount = 0;
-    if (promoApplied) discount = promoApplied.type === "percent" ? +(subtotal * promoApplied.value / 100).toFixed(2) : promoApplied.value;
+    const student = !!(promoApplied && promoApplied.student);
+    if (student) discount = +(((printPrice + finishPrice + cartonPrice) * quantity) * promoApplied.value / 100).toFixed(2);
+    else if (promoApplied) discount = promoApplied.type === "percent" ? +(subtotal * promoApplied.value / 100).toFixed(2) : promoApplied.value;
     discount = Math.min(discount, subtotal);
-    const total = +(subtotal - discount + pricing.prepFee).toFixed(2);
-    return { printPrice, finishPrice, cartonPrice, paper, cvPrice, subtotal, discount, total, prepFee: pricing.prepFee };
+    const prepFee = student ? 0 : pricing.prepFee;
+    const total = +(subtotal - discount + prepFee).toFixed(2);
+    const out = { printPrice, finishPrice, cartonPrice, paper, cvPrice, subtotal, discount, total, prepFee };
+    if (student) Object.assign(out, { student: true, promo: promoApplied.code, full_total: +(subtotal + pricing.prepFee).toFixed(2) });
+    return out;
   }, [pricing, format, color, pages, finishing, quantity, cvPack, promoApplied, paper, sides]);
 
   useEffect(() => {
@@ -987,6 +992,7 @@ function CopyCenterOrderAppInner() {
   function applyPromo() {
     const code = promoInput.trim().toUpperCase();
     if (!code) return;
+    if (isStudentCode(code)) { setPromoApplied({ type: "percent", value: STUDENT_PROMO.pct, label: `-${STUDENT_PROMO.pct}% · student`, code: STUDENT_PROMO.code, student: true }); setPromoError(""); return; }
     if (isLaunchCode(code)) { setPromoApplied({ type: "percent", value: LAUNCH_PROMO.pct, label: `-${LAUNCH_PROMO.pct}%`, code: LAUNCH_PROMO.code }); setPromoError(""); return; }
     const found = promos[code];
     if (found) { setPromoApplied({ ...found, code }); setPromoError(""); }
@@ -1717,6 +1723,7 @@ function CopyCenterOrderAppInner() {
                         <button onClick={applyPromo} className="bg-slate-900 text-white rounded-xl px-5 py-2.5 text-sm font-semibold hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all">{T.step1.apply}</button>
                       </div>
                     )}
+                    {promoApplied && promoApplied.student && <p className="text-xs text-slate-600 mt-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">🎓 {(STUDENT_T[lang] || STUDENT_T.nl).note}</p>}
                     {promoError && <p className="text-xs text-red-600 mt-2">{promoError}</p>}
                   </div>
 
@@ -1747,7 +1754,7 @@ function CopyCenterOrderAppInner() {
                     )}
                     <div className="flex justify-between text-sm mb-2">
                       <span className="text-slate-500">{T.step1.prepFee}</span>
-                      <span style={monoFont}>{eur(breakdown.prepFee)}</span>
+                      <span style={monoFont}>{breakdown.student ? <><s className="text-slate-400 mr-1.5">{eur(pricing.prepFee)}</s>{(STUDENT_T[lang] || STUDENT_T.nl).fee}</> : eur(breakdown.prepFee)}</span>
                     </div>
                     {breakdown.discount > 0 && (
                       <div className="flex justify-between text-sm mb-2 text-green-600">

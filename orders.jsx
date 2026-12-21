@@ -137,6 +137,7 @@ function OrderCard({ o, dashKey, onStatus }) {
       <p className="mt-3 text-sm text-slate-700">{describe(o)}</p>
       {b.paper === "carton" && <p className="mt-1 text-sm font-semibold text-amber-800">Papier cartonné 250 g</p>}
       {(o.promo || b.discount) && <p className="mt-1 text-sm font-semibold text-green-700">Code {b.promo || o.promo}{b.discount ? ` : −${eur(b.discount)}` : ""}</p>}
+      {b.student && <p className="mt-2 text-sm font-semibold bg-amber-100 text-amber-900 rounded-lg px-3 py-2">🎓 Vérifier la carte étudiant. Sans carte : prix normal {eur(b.full_total)}</p>}
       {c.note && <p className="mt-2 text-sm text-slate-600 flex gap-1.5"><StickyNote className="w-4 h-4 shrink-0 mt-0.5" /> {c.note}</p>}
 
       {files.length > 0 && (
