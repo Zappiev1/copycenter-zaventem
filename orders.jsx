@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2, RefreshCw, FileText, ExternalLink, Download, Printer, Phone, MessageCircle, StickyNote } from "lucide-react";
 import { supabase } from "./supabase";
+import { zipSync } from "fflate";
+import { FolderDown } from "lucide-react";
 
 /* ============================================================
    Onglet « Commandes » du tableau de bord : voir les commandes du site,
@@ -101,6 +103,46 @@ function FileRow({ dashKey, path, item }) {
   );
 }
 
+/* Un seul ZIP pour la clé USB : le nombre de tirages est dans le nom de chaque fichier. */
+const safe = (t) => String(t).replace(/[^\w.\-]+/g, "_");
+function usbName(i, path, item) {
+  const ext = (fileName(path).match(/\.[a-z0-9]+$/i) || [""])[0];
+  const base = fileName(path).replace(/^\d{3}-/, "").replace(/\.[a-z0-9]+$/i, "");
+  return item ? `${String(i + 1).padStart(3, "0")}_x${item.qty}_${safe(item.size)}_${safe(base)}${ext}` : `${String(i + 1).padStart(3, "0")}_${safe(base)}${ext}`;
+}
+function ZipButton({ o, dashKey, files }) {
+  const b = o.breakdown || {};
+  const [state, setState] = useState("");
+  async function run() {
+    try {
+      setState("0/" + files.length);
+      const urls = await signFiles(dashKey, files, "view");
+      const entries = {};
+      for (let i = 0; i < files.length; i++) {
+        const item = b.kind === "photo" ? ((b.items || []).find((it) => it.file === files[i]) || (b.items || [])[i]) : null;
+        const buf = new Uint8Array(await (await fetch(urls[i])).arrayBuffer());
+        entries[`${o.id}/${usbName(i, files[i], item)}`] = [buf, { level: 0 }];
+        setState(`${i + 1}/${files.length}`);
+      }
+      const blob = new Blob([zipSync(entries)], { type: "application/zip" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `${o.id}.zip`; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      setState("ok");
+    } catch { setState("err"); }
+  }
+  const busy = state && state !== "ok" && state !== "err";
+  return (
+    <div className="flex flex-wrap items-center gap-3 mt-3">
+      <button type="button" disabled={busy} onClick={run} className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-blue-700 text-white hover:bg-blue-800 disabled:opacity-60">
+        {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <FolderDown className="w-4 h-4" />} {busy ? `Préparation ${state}…` : `Tout télécharger pour la clé USB (${files.length} fichiers)`}
+      </button>
+      {state === "ok" && <span className="text-sm text-green-700">Fichier {o.id}.zip enregistré dans Téléchargements.</span>}
+      {state === "err" && <span className="text-sm text-red-600" role="alert">Le téléchargement n'a pas marché (connexion ?).</span>}
+    </div>
+  );
+}
+
 function OrderCard({ o, dashKey, onStatus }) {
   const b = o.breakdown || {}, c = o.customer || {};
   const files = (b.files && b.files.length ? b.files : o.file_path ? [o.file_path] : []);
@@ -141,6 +183,7 @@ function OrderCard({ o, dashKey, onStatus }) {
       {b.student && <p className="mt-2 text-sm font-semibold bg-amber-100 text-amber-900 rounded-lg px-3 py-2">🎓 Vérifier la carte étudiant. Sans carte : prix normal {eur(b.full_total)}</p>}
       {c.note && <p className="mt-2 text-sm text-slate-600 flex gap-1.5"><StickyNote className="w-4 h-4 shrink-0 mt-0.5" /> {c.note}</p>}
 
+      {files.length > 1 && <ZipButton o={o} dashKey={dashKey} files={files} />}
       {files.length > 0 && (
         <div className="mt-4 bg-slate-50 rounded-xl px-3 py-1">
           {files.map((p, i) => <FileRow key={p} dashKey={dashKey} path={p} item={b.kind === "photo" ? ((b.items || []).find((it) => it.file === p) || (b.items || [])[i]) : null} />)}
