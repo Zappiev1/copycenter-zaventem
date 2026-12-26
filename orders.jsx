@@ -46,12 +46,12 @@ function waLink(phone, id) {
 function describe(o) {
   const b = o.breakdown || {};
   if (b.kind === "card") return `Cartes de visite ${b.qty} pcs · ${b.sides === 2 ? "recto-verso" : "recto"} · ${b.mode === "make" ? "à créer par nous" : "design du client"}`;
-  if (b.kind === "photo") return "Photos : " + (b.items || []).map((it) => `${it.size} ×${it.qty}`).join(" · ");
+  if (b.kind === "photo") { const it = b.items || []; const n = it.reduce((a, x) => a + (+x.qty || 0), 0); const by = {}; it.forEach((x) => { by[x.size] = (by[x.size] || 0) + (+x.qty || 0); }); return `Photos : ${n} tirage${n > 1 ? "s" : ""} au total (${Object.entries(by).map(([k, v]) => `${v} × ${k}`).join(", ")}) · ${it.length} fichier${it.length > 1 ? "s" : ""}. Le nombre à imprimer est indiqué à côté de chaque photo.`; }
   if (b.kind === "cv") return `CV ${b.pack || ""}`.trim();
   return [o.format, COLOR[o.color] || o.color, SIDES[o.sides] || o.sides, `${o.pages || 0} page${o.pages > 1 ? "s" : ""} × ${o.quantity || 0} ex.`, FINISH[o.finishing] ?? o.finishing].filter(Boolean).join(" · ");
 }
 
-function FileRow({ dashKey, path }) {
+function FileRow({ dashKey, path, item }) {
   const [busy, setBusy] = useState("");
   const [err, setErr] = useState("");
   const frame = useRef(null);
@@ -91,6 +91,7 @@ function FileRow({ dashKey, path }) {
   return (
     <div className="flex flex-wrap items-center gap-2 py-2 border-t border-slate-100 first:border-0">
       <span className="flex items-center gap-2 text-sm text-slate-800 min-w-0 flex-1 basis-48"><FileText className="w-4 h-4 text-slate-400 shrink-0" /><span className="truncate" title={fileName(path)}>{fileName(path)}</span></span>
+      {item && <span className="shrink-0 rounded-lg bg-blue-700 text-white font-bold px-3 py-1.5 text-sm tabular-nums" title="Format et nombre de tirages">{item.size} · ×{item.qty}</span>}
       <Btn k="open" icon={ExternalLink} label="Ouvrir" />
       <Btn k="download" icon={Download} label="Télécharger" />
       <Btn k="print" icon={Printer} label="Imprimer" primary />
@@ -136,13 +137,13 @@ function OrderCard({ o, dashKey, onStatus }) {
 
       <p className="mt-3 text-sm text-slate-700">{describe(o)}</p>
       {b.paper === "carton" && <p className="mt-1 text-sm font-semibold text-amber-800">Papier cartonné 250 g</p>}
-      {(o.promo || b.discount) && <p className="mt-1 text-sm font-semibold text-green-700">Code {b.promo || o.promo}{b.discount ? ` : −${eur(b.discount)}` : ""}</p>}
+      {(o.promo || b.discount > 0) && <p className="mt-1 text-sm font-semibold text-green-700">Code {b.promo || o.promo}{b.discount ? ` : −${eur(b.discount)}` : ""}</p>}
       {b.student && <p className="mt-2 text-sm font-semibold bg-amber-100 text-amber-900 rounded-lg px-3 py-2">🎓 Vérifier la carte étudiant. Sans carte : prix normal {eur(b.full_total)}</p>}
       {c.note && <p className="mt-2 text-sm text-slate-600 flex gap-1.5"><StickyNote className="w-4 h-4 shrink-0 mt-0.5" /> {c.note}</p>}
 
       {files.length > 0 && (
         <div className="mt-4 bg-slate-50 rounded-xl px-3 py-1">
-          {files.map((p) => <FileRow key={p} dashKey={dashKey} path={p} />)}
+          {files.map((p, i) => <FileRow key={p} dashKey={dashKey} path={p} item={b.kind === "photo" ? ((b.items || []).find((it) => it.file === p) || (b.items || [])[i]) : null} />)}
         </div>
       )}
 
